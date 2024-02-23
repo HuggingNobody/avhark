@@ -16,6 +16,7 @@ __all__ = [
     "hann_window",
     "stft_magnitude",
     "mel_filterbank",
+    "log_mel_spectrogram",
 ]
 
 _EPS = 1e-10
@@ -108,5 +109,27 @@ def mel_filterbank(
         for k in range(center, right):
             fb[m - 1, k] = (right - k) / max(right - center, 1)
     return fb
+
+
+def log_mel_spectrogram(
+    signal: NDArray[np.floating],
+    sr: int = 16000,
+    frame_length: int = 400,
+    hop_length: int = 160,
+    n_mels: int = 40,
+    fmin: float = 0.0,
+    fmax: float | None = None,
+) -> NDArray[np.float64]:
+    """计算对数梅尔谱，是 AV-ASR 声学分支最常用的输入特征。
+
+    返回形状 ``(n_frames, n_mels)``，数值为自然对数功率。
+    """
+    mag = stft_magnitude(signal, frame_length, hop_length, n_fft=frame_length)
+    if mag.shape[0] == 0:
+        return np.empty((0, n_mels), dtype=np.float64)
+    power = mag**2
+    fb = mel_filterbank(sr, frame_length, n_mels, fmin, fmax)
+    mel = power @ fb.T
+    return np.log(mel + _EPS)
 
 
