@@ -17,9 +17,12 @@ __all__ = [
     "stft_magnitude",
     "mel_filterbank",
     "log_mel_spectrogram",
+    "mfcc",
+    "add_deltas",
 ]
 
 _EPS = 1e-10
+
 
 def preemphasis(signal: NDArray[np.floating], coeff: float = 0.97) -> NDArray[np.float64]:
     """一阶预加重滤波器，提升高频分量，抵消语音谱的 -6 dB/oct 斜率。"""
@@ -133,3 +136,45 @@ def log_mel_spectrogram(
     return np.log(mel + _EPS)
 
 
+def _dct_matrix(n_filters: int, n_coeff: int) -> NDArray[np.float64]:
+    """正交 DCT-II 矩阵，用于把对数梅尔谱压缩为倒谱系数。"""
+    basis = np.zeros((n_coeff, n_filters), dtype=np.float64)
+    t = np.arange(n_filters)
+    for k in range(n_coeff):
+        basis[k] = np.cos(np.pi * k * (2 * t + 1) / (2 * n_filters))
+    basis *= np.sqrt(2.0 / n_filters)
+    basis[0] *= 1.0 / np.sqrt(2.0)
+    return basis
+
+
+def mfcc(
+    signal: NDArray[np.floating],
+    sr: int = 16000,
+    n_mfcc: int = 13,
+    n_mels: int = 40,
+    frame_length: int = 400,
+    hop_length: int = 160,
+) -> NDArray[np.float64]:
+    """梅尔频率倒谱系数，返回形状 ``(n_frames, n_mfcc)``。"""
+    log_mel = log_mel_spectrogram(signal, sr, frame_length, hop_length, n_mels)
+    if log_mel.shape[0] == 0:
+        return np.empty((0, n_mfcc), dtype=np.float64)
+    dct = _dct_matrix(n_mels, n_mfcc)
+    return log_mel @ dct.T
+
+
+def add_deltas(features: NDArray[np.floating], width: int = 2) -> NDArray[np.float64]:
+    """在特征后拼接一阶差分（delta），常用于扩充静态倒谱特征。"""
+    feat = np.asarray(features, dtype=np.float64)
+    if feat.shape[0] == 0:
+        return feat
+    padded = np.pad(feat, ((width, width), (0, 0)), mode="edge")
+    denom = 2.0 * sum(i**2 for i in range(1, width + 1))
+    delta = np.zeros_like(feat)
+    n = feat.shape[0]
+    for i in range(1, width + 1):
+        ahead = padded[width + i : n + width + i]
+        behind = padded[width - i : n + width - i]
+        delta += i * (ahead - behind)
+    delta /= denom
+    return np.concatenate([feat, delta], axis=1)
