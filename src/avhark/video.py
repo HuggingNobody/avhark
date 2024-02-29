@@ -16,6 +16,7 @@ __all__ = [
     "normalize_frames",
     "temporal_derivative",
     "frame_difference_energy",
+    "dct2_features",
 ]
 
 _EPS = 1e-8
@@ -65,5 +66,30 @@ def frame_difference_energy(frames: NDArray[np.floating]) -> NDArray[np.float64]
     """
     diff = temporal_derivative(frames)
     return np.mean(diff**2, axis=(1, 2))
+
+
+def _dct_1d(n: int) -> NDArray[np.float64]:
+    basis = np.zeros((n, n), dtype=np.float64)
+    t = np.arange(n)
+    for k in range(n):
+        basis[k] = np.cos(np.pi * k * (2 * t + 1) / (2 * n))
+    basis *= np.sqrt(2.0 / n)
+    basis[0] *= 1.0 / np.sqrt(2.0)
+    return basis
+
+
+def dct2_features(frame: NDArray[np.floating], n_coeff: int = 8) -> NDArray[np.float64]:
+    """对单帧灰度图做二维 DCT，取左上角 ``n_coeff × n_coeff`` 低频块并展平。
+
+    低频 DCT 系数是一种经典的紧凑外观描述子，对小幅平移和噪声较为鲁棒。
+    """
+    img = np.asarray(frame, dtype=np.float64)
+    if img.ndim != 2:
+        raise ValueError("dct2_features 需要二维灰度帧")
+    h, w = img.shape
+    k = min(n_coeff, h, w)
+    dh, dw = _dct_1d(h), _dct_1d(w)
+    coeff = dh @ img @ dw.T
+    return coeff[:k, :k].reshape(-1)
 
 
