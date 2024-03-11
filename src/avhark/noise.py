@@ -17,9 +17,11 @@ __all__ = [
     "white_noise",
     "babble_noise",
     "apply_reverb",
+    "spec_augment",
 ]
 
 _EPS = 1e-12
+
 
 def signal_power(signal: NDArray[np.floating]) -> float:
     """信号平均功率（均方值）。"""
@@ -104,3 +106,38 @@ def apply_reverb(
     return out / peak if peak > _EPS else out
 
 
+def spec_augment(
+    spectrogram: NDArray[np.floating],
+    n_time_masks: int = 2,
+    n_freq_masks: int = 2,
+    time_mask_width: int = 10,
+    freq_mask_width: int = 8,
+    rng: np.random.Generator | None = None,
+) -> NDArray[np.float64]:
+    """SpecAugment：在时频谱上随机遮挡若干时间段与频带。
+
+    ``spectrogram`` 形状为 ``(n_frames, n_features)``。遮挡值填充为该谱的
+    全局均值，这是提升声学模型抗噪能力的标准增强手段。
+    """
+    spec = np.array(spectrogram, dtype=np.float64, copy=True)
+    if spec.size == 0:
+        return spec
+    rng = rng or np.random.default_rng()
+    n_frames, n_feats = spec.shape
+    fill = float(spec.mean())
+
+    for _ in range(n_time_masks):
+        width = int(rng.integers(0, min(time_mask_width, n_frames) + 1))
+        if width == 0:
+            continue
+        start = int(rng.integers(0, n_frames - width + 1))
+        spec[start : start + width, :] = fill
+
+    for _ in range(n_freq_masks):
+        width = int(rng.integers(0, min(freq_mask_width, n_feats) + 1))
+        if width == 0:
+            continue
+        start = int(rng.integers(0, n_feats - width + 1))
+        spec[:, start : start + width] = fill
+
+    return spec
