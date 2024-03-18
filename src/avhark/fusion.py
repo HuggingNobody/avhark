@@ -15,6 +15,7 @@ __all__ = [
     "align_streams",
     "concat_fusion",
     "weighted_fusion",
+    "snr_adaptive_gate",
 ]
 
 _EPS = 1e-8
@@ -82,5 +83,19 @@ def weighted_fusion(
     if a.shape[1] != v.shape[1]:
         raise ValueError("weighted_fusion 要求两条流特征维度一致，请先投影")
     return audio_weight * a + (1.0 - audio_weight) * v
+
+
+def snr_adaptive_gate(
+    estimated_snr_db: float,
+    midpoint: float = 5.0,
+    sharpness: float = 0.3,
+) -> float:
+    """根据估计信噪比给出音频分支的门控权重（0~1）。
+
+    采用 logistic 曲线：SNR 越高，音频越可信，权重趋近 1；SNR 越低，权重
+    趋近 0，从而把决策更多地交给视觉分支。``midpoint`` 是权重为 0.5 时的
+    SNR（dB），``sharpness`` 控制过渡陡峭程度。
+    """
+    return float(1.0 / (1.0 + np.exp(-sharpness * (estimated_snr_db - midpoint))))
 
 
