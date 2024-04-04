@@ -17,6 +17,7 @@ __all__ = [
     "word_error_rate",
     "character_error_rate",
     "AlignmentCounts",
+    "align_counts",
 ]
 
 def edit_distance(ref: Sequence[object], hyp: Sequence[object]) -> int:
@@ -60,6 +61,38 @@ class AlignmentCounts:
             f"AlignmentCounts(S={self.substitutions}, D={self.deletions}, "
             f"I={self.insertions}, H={self.hits})"
         )
+
+
+def align_counts(ref: Sequence[object], hyp: Sequence[object]) -> AlignmentCounts:
+    """回溯编辑距离路径，统计 S/D/I/H，供 WER 分解使用。"""
+    n, m = len(ref), len(hyp)
+    dp = np.zeros((n + 1, m + 1), dtype=np.int64)
+    dp[:, 0] = np.arange(n + 1)
+    dp[0, :] = np.arange(m + 1)
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            cost = 0 if ref[i - 1] == hyp[j - 1] else 1
+            dp[i, j] = min(dp[i - 1, j] + 1, dp[i, j - 1] + 1, dp[i - 1, j - 1] + cost)
+
+    i, j = n, m
+    sub = dele = ins = hit = 0
+    while i > 0 or j > 0:
+        if i > 0 and j > 0:
+            cost = 0 if ref[i - 1] == hyp[j - 1] else 1
+            if dp[i, j] == dp[i - 1, j - 1] + cost:
+                if cost == 0:
+                    hit += 1
+                else:
+                    sub += 1
+                i, j = i - 1, j - 1
+                continue
+        if i > 0 and dp[i, j] == dp[i - 1, j] + 1:
+            dele += 1
+            i -= 1
+            continue
+        ins += 1
+        j -= 1
+    return AlignmentCounts(sub, dele, ins, hit)
 
 
 def word_error_rate(ref: Sequence[str], hyp: Sequence[str]) -> float:
