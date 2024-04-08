@@ -18,7 +18,9 @@ __all__ = [
     "character_error_rate",
     "AlignmentCounts",
     "align_counts",
+    "diarization_error_rate",
 ]
+
 
 def edit_distance(ref: Sequence[object], hyp: Sequence[object]) -> int:
     """Levenshtein 编辑距离（插入 / 删除 / 替换代价均为 1）。"""
@@ -109,3 +111,36 @@ def character_error_rate(ref: str, hyp: str) -> float:
     return edit_distance(list(ref), list(hyp)) / len(ref)
 
 
+def diarization_error_rate(
+    ref_labels: NDArray[np.integer],
+    hyp_labels: NDArray[np.integer],
+) -> float:
+    """帧级说话人分离错误率（DER）的简化实现。
+
+    在已对齐的逐帧说话人标签上，用匈牙利式的贪心标签映射把假设标签对齐到
+    参考标签，再统计不匹配帧的比例。这是评估“谁在何时说话”的常用指标。
+    """
+    ref = np.asarray(ref_labels).ravel()
+    hyp = np.asarray(hyp_labels).ravel()
+    if ref.size == 0:
+        return 0.0
+
+    ref_ids = np.unique(ref)
+    hyp_ids = np.unique(hyp)
+    # 构造重叠计数矩阵，贪心地把假设簇映射到参考簇
+    mapping: dict[int, int] = {}
+    used: set[int] = set()
+    pairs = []
+    for h in hyp_ids:
+        for r in ref_ids:
+            overlap = int(np.sum((hyp == h) & (ref == r)))
+            pairs.append((overlap, int(h), int(r)))
+    for _overlap, h, r in sorted(pairs, reverse=True):
+        if h in mapping or r in used:
+            continue
+        mapping[h] = r
+        used.add(r)
+
+    mapped = np.array([mapping.get(int(h), -1) for h in hyp])
+    errors = int(np.sum(mapped != ref))
+    return errors / ref.size
