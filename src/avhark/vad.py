@@ -81,6 +81,6 @@ def energy_vad(
     flat = spectral_flatness(signal, frame_length, hop_length)
     thr = np.percentile(energy, energy_percentile)
     speech = (energy > thr) & (flat < flatness_threshold)
-    return speech.astype(np.int64)
+    return smooth_labels(speech.astype(np.int64))
 
 
