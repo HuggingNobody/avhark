@@ -16,10 +16,12 @@ __all__ = [
     "short_time_energy",
     "spectral_flatness",
     "energy_vad",
+    "audiovisual_vad",
     "smooth_labels",
 ]
 
 _EPS = 1e-10
+
 
 def short_time_energy(
     signal: NDArray[np.floating],
@@ -84,3 +86,27 @@ def energy_vad(
     return smooth_labels(speech.astype(np.int64))
 
 
+def audiovisual_vad(
+    signal: NDArray[np.floating],
+    lip_motion_energy: NDArray[np.floating],
+    frame_length: int = 400,
+    hop_length: int = 160,
+    motion_weight: float = 0.5,
+) -> NDArray[np.int64]:
+    """视听融合 VAD：把声学 VAD 与唇动能量结合。
+
+    ``lip_motion_energy`` 是逐视频帧的唇部运动能量，会被重采样到声学帧栅格。
+    当环境嘈杂、声学线索不可靠时，唇动能提供互补证据。
+    """
+    acoustic = energy_vad(signal, frame_length, hop_length).astype(np.float64)
+    if acoustic.size == 0:
+        return np.empty(0, dtype=np.int64)
+    motion = np.asarray(lip_motion_energy, dtype=np.float64)
+    if motion.size == 0:
+        return smooth_labels(acoustic.astype(np.int64))
+    idx = np.linspace(0, motion.size - 1, acoustic.size)
+    motion_rs = np.interp(idx, np.arange(motion.size), motion)
+    if motion_rs.max() > motion_rs.min():
+        motion_rs = (motion_rs - motion_rs.min()) / (motion_rs.max() - motion_rs.min())
+    score = (1.0 - motion_weight) * acoustic + motion_weight * motion_rs
+    return smooth_labels((score > 0.5).astype(np.int64))
