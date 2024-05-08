@@ -14,6 +14,7 @@ __all__ = [
     "cosine_similarity_matrix",
     "detect_change_points",
     "agglomerative_cluster",
+    "segments_from_labels",
 ]
 
 _EPS = 1e-10
@@ -105,5 +106,22 @@ def agglomerative_cluster(
         for m in members:
             labels[m] = cid
     return labels
+
+
+def segments_from_labels(
+    labels: NDArray[np.integer],
+    hop_seconds: float = 0.01,
+) -> list[tuple[float, float, int]]:
+    """把逐帧说话人标签转成 ``(start_sec, end_sec, speaker)`` 片段列表。"""
+    lab = np.asarray(labels, dtype=np.int64)
+    if lab.size == 0:
+        return []
+    segments: list[tuple[float, float, int]] = []
+    start = 0
+    for i in range(1, lab.size + 1):
+        if i == lab.size or lab[i] != lab[start]:
+            segments.append((start * hop_seconds, i * hop_seconds, int(lab[start])))
+            start = i
+    return segments
 
 
