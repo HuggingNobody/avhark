@@ -16,9 +16,11 @@ from numpy.typing import NDArray
 
 __all__ = [
     "EventTagger",
+    "frames_to_events",
 ]
 
 _EPS = 1e-10
+
 
 def _l2_normalize(x: NDArray[np.float64]) -> NDArray[np.float64]:
     norm = np.linalg.norm(x, axis=-1, keepdims=True)
@@ -85,3 +87,30 @@ class EventTagger:
         return (self.predict_proba(features) >= threshold).astype(np.int64)
 
 
+def frames_to_events(
+    predictions: NDArray[np.integer],
+    labels: Sequence[str],
+    hop_seconds: float = 0.01,
+    min_frames: int = 3,
+) -> list[tuple[float, float, str]]:
+    """把逐帧多标签判决转成 ``(start_sec, end_sec, label)`` 事件列表。
+
+    对每个事件通道独立地寻找连续为 1 的区间，过短的区间被丢弃以抑制抖动。
+    """
+    pred = np.asarray(predictions, dtype=np.int64)
+    if pred.ndim != 2:
+        raise ValueError("predictions 必须是二维 (T, n_events)")
+    events: list[tuple[float, float, str]] = []
+    for e, label in enumerate(labels):
+        col = pred[:, e]
+        start = None
+        for t in range(len(col) + 1):
+            active = t < len(col) and col[t] == 1
+            if active and start is None:
+                start = t
+            elif not active and start is not None:
+                if t - start >= min_frames:
+                    events.append((start * hop_seconds, t * hop_seconds, label))
+                start = None
+    events.sort(key=lambda x: x[0])
+    return events
