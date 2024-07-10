@@ -38,3 +38,25 @@ class AudioEncoder(nn.Module):
         return self.proj(h)
 
 
+class VisualEncoder(nn.Module):
+    """唇部视频编码器：``(B, T, H, W) -> (B, T, D)``。"""
+
+    def __init__(self, out_dim: int = 256, hidden: int = 128) -> None:
+        super().__init__()
+        self.stem = nn.Sequential(
+            nn.Conv2d(1, 32, kernel_size=5, stride=2, padding=2),
+            nn.BatchNorm2d(32),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(32, hidden, kernel_size=3, stride=2, padding=1),
+            nn.BatchNorm2d(hidden),
+            nn.ReLU(inplace=True),
+            nn.AdaptiveAvgPool2d(1),
+        )
+        self.proj = nn.Linear(hidden, out_dim)
+
+    def forward(self, x: Tensor) -> Tensor:
+        b, t, h, w = x.shape
+        feats = self.stem(x.reshape(b * t, 1, h, w)).reshape(b, t, -1)
+        return self.proj(feats)
+
+
