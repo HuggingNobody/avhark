@@ -14,6 +14,7 @@ from torch import Tensor, nn
 
 from .encoders import AVFusionEncoder
 
+
 def ctc_loss(
     log_probs: Tensor,
     targets: Tensor,
@@ -43,3 +44,41 @@ class TrainState:
         self.last_loss = loss
 
 
+def train_step(
+    model: AVFusionEncoder,
+    optimizer: torch.optim.Optimizer,
+    batch: dict[str, Tensor],
+    state: TrainState | None = None,
+) -> float:
+    """单步训练：前向 → CTC 损失 → 反向 → 更新，返回损失标量。
+
+    ``batch`` 需包含 ``audio``、``video``、``targets``、``input_lengths``、
+    ``target_lengths``，可选 ``snr_gate``。
+    """
+    model.train()
+    optimizer.zero_grad()
+    log_probs = model(batch["audio"], batch["video"], batch.get("snr_gate"))
+    loss = ctc_loss(
+        log_probs,
+        batch["targets"],
+        batch["input_lengths"],
+        batch["target_lengths"],
+    )
+    loss.backward()
+    optimizer.step()
+    return float(loss.detach().cpu())
+
+
+def fit(
+    model: AVFusionEncoder,
+    batches: list[dict[str, Tensor]],
+    lr: float = 1e-3,
+    epochs: int = 1,
+) -> TrainState:
+    """在给定批次上跑若干轮训练，返回最终 :class:`TrainState`。"""
+    optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+    state = TrainState()
+    for _ in range(epochs):
+        for batch in batches:
+            train_step(model, optimizer, batch, state)
+    return state
