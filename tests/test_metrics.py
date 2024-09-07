@@ -12,6 +12,7 @@ from avhark.metrics import (
     word_error_rate,
 )
 
+
 def test_edit_distance_identical() -> None:
     assert edit_distance("abc", "abc") == 0
 
@@ -40,3 +41,37 @@ def test_word_error_rate_value() -> None:
     assert abs(word_error_rate(ref, hyp) - 0.25) < 1e-9
 
 
+def test_character_error_rate_chinese() -> None:
+    assert abs(character_error_rate("今天天气好", "今天天气坏") - 0.2) < 1e-9
+
+
+def test_align_counts_decomposition() -> None:
+    counts = align_counts(list("abcd"), list("abxd"))
+    assert counts.substitutions == 1
+    assert counts.hits == 3
+    assert counts.errors == 1
+    assert counts.total_ref == 4
+
+
+def test_align_counts_insertion() -> None:
+    counts = align_counts(list("abc"), list("abxc"))
+    assert counts.insertions == 1
+    assert counts.hits == 3
+
+
+def test_diarization_error_rate_perfect() -> None:
+    ref = np.array([0, 0, 1, 1, 2, 2])
+    # 假设标签是参考的一个排列（标签置换不应算错）
+    hyp = np.array([2, 2, 0, 0, 1, 1])
+    assert diarization_error_rate(ref, hyp) == 0.0
+
+
+def test_diarization_error_rate_empty() -> None:
+    assert diarization_error_rate(np.array([]), np.array([])) == 0.0
+
+
+def test_diarization_error_rate_half_wrong() -> None:
+    ref = np.array([0, 0, 1, 1])
+    hyp = np.array([0, 0, 0, 0])
+    der = diarization_error_rate(ref, hyp)
+    assert 0.0 < der <= 0.5 + 1e-9
