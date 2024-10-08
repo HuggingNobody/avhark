@@ -1,0 +1,29 @@
+"""PyTorch 训练工具测试（未安装 torch 时自动跳过）。"""
+
+from __future__ import annotations
+
+import pytest
+
+torch = pytest.importorskip("torch")
+
+from avhark.models import AVFusionEncoder, TrainState, ctc_loss, fit, train_step  # noqa: E402
+
+def _make_batch() -> dict:
+    return {
+        "audio": torch.randn(2, 25, 40),
+        "video": torch.randn(2, 25, 32, 32),
+        "targets": torch.randint(1, 8, (2, 5)),
+        "input_lengths": torch.tensor([25, 25]),
+        "target_lengths": torch.tensor([5, 5]),
+        "snr_gate": torch.tensor([0.6, 0.4]),
+    }
+
+
+def test_ctc_loss_scalar() -> None:
+    lp = torch.log_softmax(torch.randn(2, 25, 8), dim=-1)
+    targets = torch.randint(1, 8, (2, 5))
+    loss = ctc_loss(lp, targets, torch.tensor([25, 25]), torch.tensor([5, 5]))
+    assert loss.ndim == 0
+    assert torch.isfinite(loss)
+
+
