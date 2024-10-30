@@ -79,6 +79,8 @@ def weighted_fusion(
     audio_weight: float = 0.5,
 ) -> NDArray[np.float64]:
     """加权融合：要求两条流特征维度相同，按标量权重线性组合。"""
+    if not 0.0 <= audio_weight <= 1.0:
+        raise ValueError("audio_weight 必须在 [0, 1] 内")
     a, v = align_streams(audio, video)
     if a.shape[1] != v.shape[1]:
         raise ValueError("weighted_fusion 要求两条流特征维度一致，请先投影")
