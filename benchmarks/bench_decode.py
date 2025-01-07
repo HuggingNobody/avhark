@@ -69,6 +69,7 @@ def bench_robustness() -> None:
 
 def main() -> None:
     bench_speed()
+    bench_robustness()
 
 
 if __name__ == "__main__":
