@@ -15,6 +15,7 @@ __all__ = [
     "signal_power",
     "add_noise_at_snr",
     "white_noise",
+    "babble_noise",
 ]
 
 _EPS = 1e-12
@@ -59,5 +60,25 @@ def white_noise(n_samples: int, rng: np.random.Generator | None = None) -> NDArr
     """生成高斯白噪声。"""
     rng = rng or np.random.default_rng()
     return rng.standard_normal(n_samples).astype(np.float64)
+
+
+def babble_noise(
+    n_samples: int,
+    n_talkers: int = 6,
+    rng: np.random.Generator | None = None,
+) -> NDArray[np.float64]:
+    """合成“人声嘈杂”（babble）噪声：多路带限随机信号叠加。
+
+    babble 是最贴近真实场景、也最难对付的干扰之一，因为它的频谱与目标
+    语音高度重叠，正好凸显视觉模态的价值。
+    """
+    rng = rng or np.random.default_rng()
+    mix = np.zeros(n_samples, dtype=np.float64)
+    for _ in range(max(n_talkers, 1)):
+        raw = rng.standard_normal(n_samples)
+        kernel = rng.standard_normal(15)
+        kernel /= np.sum(np.abs(kernel)) + _EPS
+        mix += np.convolve(raw, kernel, mode="same")
+    return mix / np.sqrt(max(n_talkers, 1))
 
 
