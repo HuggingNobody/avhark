@@ -133,7 +133,6 @@ def log_mel_spectrogram(
     power = mag**2
     fb = mel_filterbank(sr, frame_length, n_mels, fmin, fmax)
     mel = power @ fb.T
-    # print('log-mel range', mel.min(), mel.max())  # debug
     return np.log(mel + _EPS)
 
 
