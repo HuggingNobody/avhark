@@ -102,8 +102,7 @@ def apply_reverb(
     for tap in range(1, n_taps + 1):
         ir[tap * delay] = decay**tap
     out = np.convolve(sig, ir, mode="full")[: sig.size]
-    peak = np.max(np.abs(out))
-    return out / peak if peak > _EPS else out
+    return out
 
 
 def spec_augment(
