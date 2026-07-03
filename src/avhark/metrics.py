@@ -23,7 +23,7 @@ __all__ = [
 
 
 def edit_distance(ref: Sequence[object], hyp: Sequence[object]) -> int:
-    """Levenshtein 编辑距离（插入/删除/替换 代价均为1）。"""
+    """Levenshtein 编辑距离（插入 / 删除 / 替换代价均为 1）。"""
     n, m = len(ref), len(hyp)
     if n == 0:
         return m
