@@ -14,7 +14,6 @@ from avhark.pipeline import (
 
 
 @pytest.fixture
-
 def pipeline() -> AVUnderstandingPipeline:
     return AVUnderstandingPipeline(PipelineConfig(vocab=["", "你", "好", "世", "界"]))
 
@@ -57,3 +56,58 @@ def test_extract_visual_features(pipeline: AVUnderstandingPipeline, lip_frames: 
     assert feats.shape[0] == lip_frames.shape[0]
 
 
+def test_fuse_produces_2d(
+    pipeline: AVUnderstandingPipeline, sine_wave: np.ndarray, lip_frames: np.ndarray
+) -> None:
+    fused = pipeline.fuse(sine_wave, lip_frames)
+    assert fused.ndim == 2
+
+
+def test_tokens_to_text_with_vocab(pipeline: AVUnderstandingPipeline) -> None:
+    assert pipeline.tokens_to_text([1, 2]) == "你好"
+
+
+def test_tokens_to_text_without_vocab() -> None:
+    pipe = AVUnderstandingPipeline(PipelineConfig())
+    assert pipe.tokens_to_text([1, 2]) == "1 2"
+
+
+def test_understand_returns_result(
+    pipeline: AVUnderstandingPipeline,
+    sine_wave: np.ndarray,
+    lip_frames: np.ndarray,
+    speaker_embeddings: np.ndarray,
+) -> None:
+    lp = np.full((20, 5), -10.0)
+    # 帧路径：静音(blank) 你 你 blank 好 好，其余帧为 blank -> 折叠为 "你好"
+    path = [0, 1, 1, 0, 2, 2] + [0] * 14
+    for t, sym in enumerate(path):
+        lp[t, sym] = 0.0
+    result = pipeline.understand(sine_wave, lip_frames, lp, speaker_embeddings)
+    assert isinstance(result, UnderstandingResult)
+    assert result.transcript == "你好"
+    assert result.num_speakers() >= 1
+    assert result.voice_activity.size > 0
+
+
+def test_understand_without_speakers(
+    pipeline: AVUnderstandingPipeline, sine_wave: np.ndarray, lip_frames: np.ndarray
+) -> None:
+    lp = np.full((5, 5), -10.0)
+    lp[0, 1] = 0.0
+    result = pipeline.understand(sine_wave, lip_frames, lp)
+    assert result.speaker_segments == []
+
+
+def test_signal_report_keys(pipeline: AVUnderstandingPipeline, sine_wave: np.ndarray) -> None:
+    report = pipeline.signal_report(sine_wave)
+    assert set(report) == {"power", "estimated_snr_db", "duration_sec"}
+
+
+def test_beam_decoder_config(sine_wave: np.ndarray) -> None:
+    pipe = AVUnderstandingPipeline(PipelineConfig(decoder="beam", beam_width=4))
+    lp = np.full((5, 3), -10.0)
+    lp[:, 0] = -0.1  # 其余帧偏向 blank
+    lp[1, 1] = 0.0
+    lp[1, 0] = -10.0
+    assert pipe.decode(lp) == [1]
