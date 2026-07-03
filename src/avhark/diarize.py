@@ -15,9 +15,11 @@ __all__ = [
     "detect_change_points",
     "agglomerative_cluster",
     "segments_from_labels",
+    "diarize",
 ]
 
 _EPS = 1e-10
+
 
 def _l2_normalize(x: NDArray[np.float64]) -> NDArray[np.float64]:
     norm = np.linalg.norm(x, axis=-1, keepdims=True)
@@ -125,3 +127,12 @@ def segments_from_labels(
     return segments
 
 
+def diarize(
+    embeddings: NDArray[np.floating],
+    n_speakers: int | None = None,
+    distance_threshold: float = 0.5,
+    hop_seconds: float = 0.01,
+) -> list[tuple[float, float, int]]:
+    """端到端说话人分离：逐帧嵌入 → 聚类 → 时间片段。"""
+    labels = agglomerative_cluster(embeddings, n_speakers, distance_threshold)
+    return segments_from_labels(labels, hop_seconds)
