@@ -15,7 +15,7 @@ pip install avhark
 pip install "avhark[torch]"
 ```
 
-## 快速上首
+## 快速上手
 
 ```python
 from avhark import AVUnderstandingPipeline, PipelineConfig
