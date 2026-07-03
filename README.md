@@ -14,3 +14,13 @@ SNR 自适应门控，在安静时多信任音频、嘈杂时多信任唇动。
 pip install avhark
 pip install "avhark[torch]"
 ```
+
+## 快速上首
+
+```python
+from avhark import AVUnderstandingPipeline, PipelineConfig
+
+pipe = AVUnderstandingPipeline(PipelineConfig(vocab=["", "你", "好"]))
+result = pipe.understand(wav, frames, log_probs)
+print(result.transcript)
+```
