@@ -66,7 +66,10 @@ def train_step(
     )
     loss.backward()
     optimizer.step()
-    return float(loss.detach().cpu())
+    value = float(loss.detach().cpu())
+    if state is not None:
+        state.update(value)
+    return value
 
 
 def fit(
