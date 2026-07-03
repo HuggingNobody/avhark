@@ -17,9 +17,11 @@ __all__ = [
     "temporal_derivative",
     "frame_difference_energy",
     "dct2_features",
+    "lip_motion_descriptor",
 ]
 
 _EPS = 1e-8
+
 
 def to_grayscale(frames: NDArray[np.floating]) -> NDArray[np.float64]:
     """把 ``(T, H, W, C)`` 彩色帧转成 ``(T, H, W)`` 灰度帧（ITU-R BT.601 权重）。
@@ -93,3 +95,20 @@ def dct2_features(frame: NDArray[np.floating], n_coeff: int = 8) -> NDArray[np.f
     return coeff[:k, :k].reshape(-1)
 
 
+def lip_motion_descriptor(
+    frames: NDArray[np.floating],
+    n_coeff: int = 8,
+) -> NDArray[np.float64]:
+    """把唇部视频编码为逐帧描述子矩阵 ``(T, D)``。
+
+    每帧特征 = 归一化灰度帧的低频 DCT 外观系数 ⊕ 该帧的运动能量标量。
+    这条纯手工特征流水线为 AV-ASR 的视觉分支提供了一个可复现的强基线。
+    """
+    gray = normalize_frames(to_grayscale(frames))
+    if gray.shape[0] == 0:
+        return np.empty((0, n_coeff * n_coeff + 1), dtype=np.float64)
+    appearance = np.stack([dct2_features(f, n_coeff) for f in gray], axis=0)
+    energy = np.zeros((gray.shape[0], 1), dtype=np.float64)
+    fde = frame_difference_energy(frames)
+    energy[1:, 0] = fde
+    return np.concatenate([appearance, energy], axis=1)
