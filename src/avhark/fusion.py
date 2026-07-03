@@ -13,6 +13,8 @@ from numpy.typing import NDArray
 __all__ = [
     "resample_sequence",
     "align_streams",
+    "concat_fusion",
+    "weighted_fusion",
 ]
 
 _EPS = 1e-8
@@ -57,5 +59,28 @@ def align_streams(
             np.empty((0, video.shape[1] if video.ndim == 2 else 0)),
         )
     return resample_sequence(audio, target_len), resample_sequence(video, target_len)
+
+
+def concat_fusion(
+    audio: NDArray[np.floating],
+    video: NDArray[np.floating],
+) -> NDArray[np.float64]:
+    """早期融合：对齐后在特征维度直接拼接。"""
+    a, v = align_streams(audio, video)
+    return np.concatenate([a, v], axis=1)
+
+
+def weighted_fusion(
+    audio: NDArray[np.floating],
+    video: NDArray[np.floating],
+    audio_weight: float = 0.5,
+) -> NDArray[np.float64]:
+    """加权融合：要求两条流特征维度相同，按标量权重线性组合。"""
+    if not 0.0 <= audio_weight <= 1.0:
+        raise ValueError("audio_weight 必须在 [0, 1] 内")
+    a, v = align_streams(audio, video)
+    if a.shape[1] != v.shape[1]:
+        raise ValueError("weighted_fusion 要求两条流特征维度一致，请先投影")
+    return audio_weight * a + (1.0 - audio_weight) * v
 
 
