@@ -52,6 +52,8 @@ def add_noise_at_snr(
 
     sig_p = signal_power(sig)
     noise_p = signal_power(noise)
+    if noise_p < _EPS:
+        return sig.copy()
     target_noise_p = sig_p / (10.0 ** (snr_db / 10.0))
     scale = np.sqrt(target_noise_p / noise_p)
     return sig + scale * noise
