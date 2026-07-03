@@ -10,6 +10,7 @@ from __future__ import annotations
 import torch
 from torch import Tensor, nn
 
+
 class AudioEncoder(nn.Module):
     """时序卷积音频编码器：``(B, T, F) -> (B, T, D)``。"""
 
@@ -60,3 +61,46 @@ class VisualEncoder(nn.Module):
         return self.proj(feats)
 
 
+class AVFusionEncoder(nn.Module):
+    """视听融合编码器，输出 CTC 对数后验。
+
+    音频、视觉两支各自编码后按 SNR 门控加权相加，再经 Transformer 编码层
+    与线性分类头映射到词表。``snr_gate`` 为 ``(B,)`` 的音频权重（0~1），可由
+    :func:`avhark.fusion.snr_adaptive_gate` 提供。
+    """
+
+    def __init__(
+        self,
+        audio_in: int,
+        vocab_size: int,
+        dim: int = 256,
+        n_heads: int = 4,
+        n_layers: int = 2,
+    ) -> None:
+        super().__init__()
+        self.audio = AudioEncoder(audio_in, out_dim=dim)
+        self.visual = VisualEncoder(out_dim=dim)
+        encoder_layer = nn.TransformerEncoderLayer(
+            d_model=dim, nhead=n_heads, batch_first=True, dim_feedforward=dim * 2
+        )
+        self.transformer = nn.TransformerEncoder(encoder_layer, num_layers=n_layers)
+        self.head = nn.Linear(dim, vocab_size)
+
+    def forward(
+        self,
+        audio_feats: Tensor,
+        video_frames: Tensor,
+        snr_gate: Tensor | None = None,
+    ) -> Tensor:
+        a = self.audio(audio_feats)
+        v = self.visual(video_frames)
+        t = min(a.shape[1], v.shape[1])
+        a, v = a[:, :t], v[:, :t]
+        if snr_gate is None:
+            gate = torch.full((a.shape[0],), 0.5, device=a.device)
+        else:
+            gate = snr_gate.to(a.device)
+        g = gate.view(-1, 1, 1)
+        fused = g * a + (1.0 - g) * v
+        encoded = self.transformer(fused)
+        return torch.log_softmax(self.head(encoded), dim=-1)
