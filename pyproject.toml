@@ -4,11 +4,30 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "avhark"
-version = "0.0.1"
-description = "视听语音理解框架"
+version = "0.1.0"
+description = "面向噪声场景的视听语音理解框架：唇音融合 AV-ASR、说话人分离与声学事件理解"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
+authors = [{ name = "You Tao" }]
+keywords = [
+    "audio-visual",
+    "speech-recognition",
+    "lip-reading",
+    "speaker-diarization",
+    "noise-robust",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 dependencies = ["numpy>=1.23"]
 
 [project.optional-dependencies]
@@ -28,3 +47,15 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 avhark = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.coverage.run]
+source = ["avhark"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
