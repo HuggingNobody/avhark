@@ -16,6 +16,7 @@ __all__ = [
     "edit_distance",
     "word_error_rate",
     "character_error_rate",
+    "AlignmentCounts",
 ]
 
 def edit_distance(ref: Sequence[object], hyp: Sequence[object]) -> int:
@@ -33,6 +34,32 @@ def edit_distance(ref: Sequence[object], hyp: Sequence[object]) -> int:
             curr[j] = min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost)
         prev = curr
     return prev[m]
+
+
+class AlignmentCounts:
+    """记录一次对齐中的替换 / 删除 / 插入 / 命中数量。"""
+
+    __slots__ = ("substitutions", "deletions", "insertions", "hits")
+
+    def __init__(self, substitutions: int, deletions: int, insertions: int, hits: int) -> None:
+        self.substitutions = substitutions
+        self.deletions = deletions
+        self.insertions = insertions
+        self.hits = hits
+
+    @property
+    def total_ref(self) -> int:
+        return self.substitutions + self.deletions + self.hits
+
+    @property
+    def errors(self) -> int:
+        return self.substitutions + self.deletions + self.insertions
+
+    def __repr__(self) -> str:  # pragma: no cover - 便于调试
+        return (
+            f"AlignmentCounts(S={self.substitutions}, D={self.deletions}, "
+            f"I={self.insertions}, H={self.hits})"
+        )
 
 
 def word_error_rate(ref: Sequence[str], hyp: Sequence[str]) -> float:
