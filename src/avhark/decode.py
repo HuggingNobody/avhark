@@ -43,3 +43,13 @@ def greedy_decode(log_probs: NDArray[np.floating], blank: int = 0) -> list[int]:
     return collapse_repeats(best, blank=blank)
 
 
+def _log_sum_exp(a: float, b: float) -> float:
+    if a == -math.inf:
+        return b
+    if b == -math.inf:
+        return a
+    if a > b:
+        return a + math.log1p(math.exp(b - a))
+    return b + math.log1p(math.exp(a - b))
+
+
