@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "如果本项目对你的研究有帮助，请按如下方式引用。"
+title: "avhark: 面向噪声场景的视听语音理解框架"
+authors:
+  - family-names: "Tao"
+    given-names: "You"
+version: 0.1.0
+date-released: 2026-07-03
+license: MIT
+repository-code: "https://github.com/HuggingNobody/avhark"
+keywords:
+  - audio-visual speech recognition
+  - lip reading
+  - speaker diarization
+  - noise robustness
