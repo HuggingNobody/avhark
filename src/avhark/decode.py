@@ -37,6 +37,8 @@ def greedy_decode(log_probs: NDArray[np.floating], blank: int = 0) -> list[int]:
     arr = np.asarray(log_probs, dtype=np.float64)
     if arr.ndim != 2:
         raise ValueError("log_probs 必须是二维 (T, V)")
+    if arr.shape[0] == 0:
+        return []
     best = np.argmax(arr, axis=1).tolist()
     return collapse_repeats(best, blank=blank)
 
