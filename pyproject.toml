@@ -15,5 +15,16 @@ dependencies = ["numpy>=1.23"]
 torch = ["torch>=2.0"]
 dev = ["pytest>=7.4", "pytest-cov>=4.1", "ruff>=0.4", "mypy>=1.8"]
 
+[project.scripts]
+avhark = "avhark.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/HuggingNobody/avhark"
+Repository = "https://github.com/HuggingNobody/avhark"
+Issues = "https://github.com/HuggingNobody/avhark/issues"
+
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+avhark = ["py.typed"]
