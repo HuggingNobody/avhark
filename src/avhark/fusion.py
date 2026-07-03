@@ -16,9 +16,11 @@ __all__ = [
     "concat_fusion",
     "weighted_fusion",
     "snr_adaptive_gate",
+    "gated_fusion",
 ]
 
 _EPS = 1e-8
+
 
 def resample_sequence(seq: NDArray[np.floating], target_len: int) -> NDArray[np.float64]:
     """把 ``(T, D)`` 序列沿时间轴线性重采样到 ``target_len`` 帧。
@@ -99,3 +101,17 @@ def snr_adaptive_gate(
     return float(1.0 / (1.0 + np.exp(-sharpness * (estimated_snr_db - midpoint))))
 
 
+def gated_fusion(
+    audio: NDArray[np.floating],
+    video: NDArray[np.floating],
+    estimated_snr_db: float,
+    midpoint: float = 5.0,
+    sharpness: float = 0.3,
+) -> NDArray[np.float64]:
+    """SNR 自适应门控融合：本框架应对噪声场景的核心算子。
+
+    先按估计信噪比计算音频门控权重，再做加权融合。当环境嘈杂（低 SNR）时
+    自动偏向唇动视觉信息，实现“看得见就不全靠听”。
+    """
+    weight = snr_adaptive_gate(estimated_snr_db, midpoint, sharpness)
+    return weighted_fusion(audio, video, audio_weight=weight)
