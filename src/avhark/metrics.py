@@ -124,6 +124,8 @@ def diarization_error_rate(
     hyp = np.asarray(hyp_labels).ravel()
     if ref.size == 0:
         return 0.0
+    if hyp.size != ref.size:
+        raise ValueError("参考与假设标签长度必须一致")
 
     ref_ids = np.unique(ref)
     hyp_ids = np.unique(hyp)
