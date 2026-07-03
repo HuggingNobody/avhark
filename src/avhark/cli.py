@@ -17,6 +17,7 @@ import numpy as np
 from . import __version__
 from .pipeline import AVUnderstandingPipeline, PipelineConfig
 
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="avhark",
@@ -36,6 +37,39 @@ def _build_parser() -> argparse.ArgumentParser:
     info.add_argument("input", help="包含 waveform 的 .npz 文件")
     info.add_argument("--sr", type=int, default=16000)
     return parser
+
+
+def _cmd_understand(args: argparse.Namespace) -> int:
+    data = np.load(args.input)
+    for key in ("waveform", "frames", "log_probs"):
+        if key not in data:
+            print(f"错误：输入缺少必需数组 '{key}'", file=sys.stderr)
+            return 2
+    config = PipelineConfig(sr=args.sr, decoder=args.decoder, beam_width=args.beam_width)
+    pipe = AVUnderstandingPipeline(config)
+    spk = None
+    if "speaker_embeddings" in data:
+        spk = data["speaker_embeddings"]
+    result = pipe.understand(data["waveform"], data["frames"], data["log_probs"], spk)
+
+    if args.json:
+        payload = {
+            "transcript": result.transcript,
+            "tokens": result.tokens,
+            "estimated_snr_db": round(result.estimated_snr_db, 3),
+            "num_speakers": result.num_speakers(),
+            "speaker_segments": [
+                {"start": round(s, 3), "end": round(e, 3), "speaker": spk}
+                for s, e, spk in result.speaker_segments
+            ],
+        }
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    else:
+        print(f"转写结果 : {result.transcript}")
+        print(f"估计信噪比: {result.estimated_snr_db:.2f} dB")
+        print(f"说话人数 : {result.num_speakers()}")
+        print(f"语音活动帧: {int(result.voice_activity.sum())}/{result.voice_activity.size}")
+    return 0
 
 
 def _cmd_info(args: argparse.Namespace) -> int:
