@@ -22,6 +22,7 @@ from .vad import audiovisual_vad
 from .video import frame_difference_energy, lip_motion_descriptor
 
 __all__ = [
+    "PipelineConfig",
     "estimate_snr_db",
 ]
 
@@ -42,5 +43,27 @@ def estimate_snr_db(signal: NDArray[np.floating], noise_floor_percentile: float 
     if noise <= 0 or speech <= noise:
         return 0.0
     return float(10.0 * np.log10((speech - noise) / noise))
+
+
+@dataclass
+class PipelineConfig:
+    """流水线配置。"""
+
+    sr: int = 16000
+    n_mels: int = 40
+    use_deltas: bool = True
+    decoder: str = "greedy"  # "greedy" 或 "beam"
+    beam_width: int = 8
+    fusion_midpoint: float = 5.0
+    fusion_sharpness: float = 0.3
+    diarize_threshold: float = 0.5
+    hop_seconds: float = 0.01
+    vocab: list[str] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        if self.decoder not in ("greedy", "beam"):
+            raise ValueError("decoder 必须是 'greedy' 或 'beam'")
+        if self.n_mels <= 0:
+            raise ValueError("n_mels 必须为正")
 
 
