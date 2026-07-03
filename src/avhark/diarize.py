@@ -54,7 +54,12 @@ def detect_change_points(
         dist = 1.0 - float(left @ right)
         if dist > threshold:
             changes.append(t)
-    return changes
+    # 抑制彼此过近的变化点
+    pruned: list[int] = []
+    for c in changes:
+        if not pruned or c - pruned[-1] >= window:
+            pruned.append(c)
+    return pruned
 
 
 def agglomerative_cluster(
