@@ -16,6 +16,7 @@ __all__ = [
     "add_noise_at_snr",
     "white_noise",
     "babble_noise",
+    "apply_reverb",
 ]
 
 _EPS = 1e-12
@@ -80,5 +81,26 @@ def babble_noise(
         kernel /= np.sum(np.abs(kernel)) + _EPS
         mix += np.convolve(raw, kernel, mode="same")
     return mix / np.sqrt(max(n_talkers, 1))
+
+
+def apply_reverb(
+    signal: NDArray[np.floating],
+    decay: float = 0.3,
+    n_taps: int = 8,
+    delay: int = 200,
+) -> NDArray[np.float64]:
+    """用一个简易的指数衰减脉冲响应模拟房间混响。"""
+    sig = np.asarray(signal, dtype=np.float64)
+    if sig.size == 0:
+        return sig
+    if not 0.0 <= decay < 1.0:
+        raise ValueError("decay 应在 [0, 1) 区间内")
+    ir = np.zeros(delay * n_taps + 1, dtype=np.float64)
+    ir[0] = 1.0
+    for tap in range(1, n_taps + 1):
+        ir[tap * delay] = decay**tap
+    out = np.convolve(sig, ir, mode="full")[: sig.size]
+    peak = np.max(np.abs(out))
+    return out / peak if peak > _EPS else out
 
 
