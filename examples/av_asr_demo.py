@@ -42,7 +42,7 @@ def main() -> None:
 
     print("信噪比 (dB) | 估计 SNR | 转写")
     print("-" * 40)
-    for snr in (20, 10, 5):
+    for snr in (20, 5, -5, -10):
         noise = babble_noise(clean.size, rng=np.random.default_rng(abs(snr) + 1))
         noisy = add_noise_at_snr(clean, noise, snr)
         result = pipe.understand(noisy, frames, log_probs)
