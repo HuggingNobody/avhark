@@ -15,6 +15,7 @@ from .audio import frame_signal
 __all__ = [
     "short_time_energy",
     "spectral_flatness",
+    "energy_vad",
     "smooth_labels",
 ]
 
@@ -60,5 +61,26 @@ def smooth_labels(labels: NDArray[np.integer], min_run: int = 3) -> NDArray[np.i
                 out[start:i] = out[start - 1]
             start = i
     return out
+
+
+def energy_vad(
+    signal: NDArray[np.floating],
+    frame_length: int = 400,
+    hop_length: int = 160,
+    energy_percentile: float = 40.0,
+    flatness_threshold: float = 0.5,
+) -> NDArray[np.int64]:
+    """能量 + 谱平坦度双准则 VAD，返回每帧 0/1 标签。
+
+    自适应能量门限取自该段能量分布的分位数，因此对整体音量不敏感；再用
+    谱平坦度剔除类噪声帧。
+    """
+    energy = short_time_energy(signal, frame_length, hop_length)
+    if energy.size == 0:
+        return np.empty(0, dtype=np.int64)
+    flat = spectral_flatness(signal, frame_length, hop_length)
+    thr = np.percentile(energy, energy_percentile)
+    speech = (energy > thr) & (flat < flatness_threshold)
+    return speech.astype(np.int64)
 
 
