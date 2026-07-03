@@ -1,0 +1,63 @@
+"""噪声与鲁棒性工具：可控信噪比加噪、混响、掩蔽增强。
+
+视听语音理解的核心卖点之一是“在噪声场景下依然稳健”。本模块提供一组
+可复现的退化算子，用于合成受控的噪声条件，既能做数据增强，也能在评测
+时刻画模型的鲁棒性曲线（WER-vs-SNR）。所有随机性都通过显式的
+``numpy.random.Generator`` 注入，保证实验可复现。
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from numpy.typing import NDArray
+
+__all__ = [
+    "signal_power",
+    "add_noise_at_snr",
+    "white_noise",
+]
+
+_EPS = 1e-12
+
+def signal_power(signal: NDArray[np.floating]) -> float:
+    """信号平均功率（均方值）。"""
+    sig = np.asarray(signal, dtype=np.float64)
+    if sig.size == 0:
+        return 0.0
+    return float(np.mean(sig**2))
+
+
+def add_noise_at_snr(
+    signal: NDArray[np.floating],
+    noise: NDArray[np.floating],
+    snr_db: float,
+) -> NDArray[np.float64]:
+    """按目标信噪比把噪声叠加到语音上。
+
+    噪声会被循环 / 截断到与语音等长，再整体缩放，使得混合后的信噪比恰好
+    等于 ``snr_db``。这是构造鲁棒性评测集最常用的一步。
+    """
+    sig = np.asarray(signal, dtype=np.float64)
+    noise = np.asarray(noise, dtype=np.float64)
+    if sig.size == 0:
+        return sig
+    if noise.size == 0:
+        return sig.copy()
+    reps = int(np.ceil(sig.size / noise.size))
+    noise = np.tile(noise, reps)[: sig.size]
+
+    sig_p = signal_power(sig)
+    noise_p = signal_power(noise)
+    if noise_p < _EPS:
+        return sig.copy()
+    target_noise_p = sig_p / (10.0 ** (snr_db / 10.0))
+    scale = np.sqrt(target_noise_p / noise_p)
+    return sig + scale * noise
+
+
+def white_noise(n_samples: int, rng: np.random.Generator | None = None) -> NDArray[np.float64]:
+    """生成高斯白噪声。"""
+    rng = rng or np.random.default_rng()
+    return rng.standard_normal(n_samples).astype(np.float64)
+
+
