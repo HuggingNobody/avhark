@@ -15,6 +15,7 @@ __all__ = [
     "frame_signal",
     "hann_window",
     "stft_magnitude",
+    "mel_filterbank",
 ]
 
 _EPS = 1e-10
@@ -68,5 +69,44 @@ def stft_magnitude(
     windowed = frames * hann_window(frame_length)[None, :]
     spectrum = np.fft.rfft(windowed, n=n_fft, axis=1)
     return np.abs(spectrum)
+
+
+def _hz_to_mel(hz: NDArray[np.float64]) -> NDArray[np.float64]:
+    return 2595.0 * np.log10(1.0 + hz / 700.0)
+
+
+def _mel_to_hz(mel: NDArray[np.float64]) -> NDArray[np.float64]:
+    return 700.0 * (10.0 ** (mel / 2595.0) - 1.0)
+
+
+def mel_filterbank(
+    sr: int,
+    n_fft: int,
+    n_mels: int = 40,
+    fmin: float = 0.0,
+    fmax: float | None = None,
+) -> NDArray[np.float64]:
+    """构造 ``(n_mels, n_fft // 2 + 1)`` 的三角梅尔滤波器组矩阵。"""
+    fmax = fmax if fmax is not None else sr / 2.0
+    if fmax > sr / 2.0:
+        raise ValueError("fmax 不能超过奈奎斯特频率")
+    mel_pts = np.linspace(_hz_to_mel(np.array(fmin)), _hz_to_mel(np.array(fmax)), n_mels + 2)
+    hz_pts = _mel_to_hz(mel_pts)
+    bins = np.floor((n_fft + 1) * hz_pts / sr).astype(int)
+    bins = np.clip(bins, 0, n_fft // 2)
+
+    fb = np.zeros((n_mels, n_fft // 2 + 1), dtype=np.float64)
+    for m in range(1, n_mels + 1):
+        left, center, right = bins[m - 1], bins[m], bins[m + 1]
+        if center == left:
+            center = left + 1
+        if right == center:
+            right = center + 1
+        right = min(right, n_fft // 2)
+        for k in range(left, center):
+            fb[m - 1, k] = (k - left) / max(center - left, 1)
+        for k in range(center, right):
+            fb[m - 1, k] = (right - k) / max(right - center, 1)
+    return fb
 
 
